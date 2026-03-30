@@ -20,7 +20,7 @@ Then open `http://127.0.0.1:3000`.
 
 ## Deploy online with Render
 
-This project now includes [`render.yaml`](/Users/edizyildirimer/Documents/CODEX/render.yaml), so Render can deploy it with a persistent disk for shared scores.
+This project now includes [`render.yaml`](/Users/edizyildirimer/Documents/CODEX/render.yaml), so Render can deploy it on the free plan.
 
 ### What you need
 
@@ -45,8 +45,11 @@ This project now includes [`render.yaml`](/Users/edizyildirimer/Documents/CODEX/
 ### Why Render works well here
 
 - Everyone uses the same live server.
-- Scores are saved on a mounted disk at `/var/data`.
 - No database is needed yet.
+
+### Free plan limitation
+
+On Render free tier, the app can be deployed and shared, but the score file is not guaranteed to survive service restarts or redeploys. The game itself works, but the leaderboard can reset.
 
 ## Other deployment options
 
@@ -55,4 +58,4 @@ This project now includes [`render.yaml`](/Users/edizyildirimer/Documents/CODEX/
 
 ## Current limitation
 
-The shared scoreboard works for everyone using the same deployed server. If each friend opens a separate local copy, scores will not sync between devices. For a public internet version later, we can deploy this server to a host or swap the score store to a real database.
+The shared scoreboard works for everyone using the same deployed server. If each friend opens a separate local copy, scores will not sync between devices. On Render free tier, the shared scoreboard may also reset after restarts. For a more reliable long-term version later, we can move scores into a real database.
