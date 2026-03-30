@@ -1,21 +1,21 @@
 const formationRows = [
-  [{ key: "GK", label: "Goalkeeper" }],
   [
-    { key: "RB", label: "Right Back" },
-    { key: "RCB", label: "Center Back" },
-    { key: "LCB", label: "Center Back" },
-    { key: "LB", label: "Left Back" }
+    { key: "LST", label: "ST" },
+    { key: "RST", label: "ST" }
   ],
   [
-    { key: "RM", label: "Right Mid" },
-    { key: "RCM", label: "Center Mid" },
-    { key: "LCM", label: "Center Mid" },
-    { key: "LM", label: "Left Mid" }
+    { key: "LM", label: "LM" },
+    { key: "LCM", label: "CM" },
+    { key: "RCM", label: "CM" },
+    { key: "RM", label: "RM" }
   ],
   [
-    { key: "RST", label: "Striker" },
-    { key: "LST", label: "Striker" }
-  ]
+    { key: "LB", label: "LB" },
+    { key: "LCB", label: "CB" },
+    { key: "RCB", label: "CB" },
+    { key: "RB", label: "RB" }
+  ],
+  [{ key: "GK", label: "GK" }]
 ];
 
 const slotToFieldKey = {
@@ -32,68 +32,169 @@ const slotToFieldKey = {
   11: "LST"
 };
 
+const POINTS_PER_CORRECT = 10;
+const POINTS_PER_HINT = 5;
+
 const state = {
   playerName: "",
   selectedSeason: "",
   teams: {},
   scoreboard: [],
-  activeRound: false
+  activeRound: false,
+  roundScore: 0,
+  correctAnswers: 0,
+  hintsUsed: 0,
+  storageMode: "file",
+  answers: {},
+  positions: {}
 };
 
 const gameForm = document.querySelector("#game-form");
 const playerNameInput = document.querySelector("#player-name");
 const seasonSelect = document.querySelector("#season-select");
 const startRoundButton = document.querySelector("#start-round");
-const submitRoundButton = document.querySelector("#submit-round");
+const finishRoundButton = document.querySelector("#finish-round");
 const pitch = document.querySelector("#pitch");
 const leaderboard = document.querySelector("#leaderboard");
 const roundSummary = document.querySelector("#round-summary");
+const roundPointsValue = document.querySelector("#round-points");
+const correctAnswersValue = document.querySelector("#correct-answers");
+const hintsUsedValue = document.querySelector("#hints-used");
+const storageBadge = document.querySelector("#storage-badge");
 
 function normalizeName(value) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/['’.]/g, "")
+    .replace(/[''.’]/g, "")
     .replace(/-/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
 }
 
+function getAnswerMap(season) {
+  const entries = state.teams[season] || [];
+  return entries.reduce((accumulator, item) => {
+    accumulator[slotToFieldKey[item.slot]] = item.player;
+    return accumulator;
+  }, {});
+}
+
+function getRowClass(index) {
+  if (index === 0) return "row-attack";
+  if (index === 1) return "row-midfield";
+  if (index === 2) return "row-defense";
+  return "row-gk";
+}
+
 function buildPitch() {
   pitch.innerHTML = `
+    <div class="pitch-outline"></div>
+    <div class="halfway-line"></div>
     <div class="center-circle"></div>
-    <div class="penalty-top"></div>
-    <div class="penalty-bottom"></div>
-    <div class="goal-top"></div>
-    <div class="goal-bottom"></div>
+    <div class="center-dot"></div>
+    <div class="penalty-area top"></div>
+    <div class="penalty-area bottom"></div>
+    <div class="goal-area top"></div>
+    <div class="goal-area bottom"></div>
   `;
 
   const formationLayer = document.createElement("div");
   formationLayer.className = "formation-layer";
 
-  formationRows.forEach((row, index) => {
+  formationRows.forEach((row, rowIndex) => {
     const rowElement = document.createElement("div");
-    rowElement.className = `line-row ${
-      index === 0 ? "row-gk" : index === 1 ? "row-defense" : index === 2 ? "row-midfield" : "row-attack"
-    }`;
+    rowElement.className = `line-row ${getRowClass(rowIndex)}`;
 
     row.forEach((position) => {
-      const wrapper = document.createElement("label");
-      wrapper.className = "position-card";
-      wrapper.dataset.position = position.key;
-      wrapper.innerHTML = `
-        <span>${position.label}</span>
-        <input type="text" data-position="${position.key}" placeholder="${position.key}" disabled />
-        <small></small>
+      const card = document.createElement("section");
+      card.className = "position-card";
+      card.dataset.position = position.key;
+      card.innerHTML = `
+        <div class="position-label">${position.label}</div>
+        <input type="text" data-position="${position.key}" autocomplete="off" spellcheck="false" disabled />
+        <div class="answer-mask" data-mask="${position.key}"></div>
+        <div class="position-actions">
+          <button type="button" class="secondary-button check-button" data-check="${position.key}" disabled>Check</button>
+          <button type="button" class="secondary-button hint-button" data-hint="${position.key}" disabled>Hint -5</button>
+        </div>
+        <p class="feedback" data-feedback="${position.key}"></p>
       `;
-      rowElement.appendChild(wrapper);
+      rowElement.appendChild(card);
     });
 
     formationLayer.appendChild(rowElement);
   });
 
   pitch.appendChild(formationLayer);
+
+  pitch.addEventListener("click", handlePitchClick);
+  pitch.addEventListener("keydown", handlePitchKeydown);
+}
+
+function buildMask(answer, revealedIndices = new Set(), solved = false) {
+  return [...answer]
+    .map((character, index) => {
+      if (character === " ") {
+        return "&nbsp;&nbsp;";
+      }
+
+      if (/^[A-Za-z]$/i.test(character)) {
+        return solved || revealedIndices.has(index) ? character : "_";
+      }
+
+      return character;
+    })
+    .join(" ");
+}
+
+function setFeedback(position, message, tone = "") {
+  const feedback = document.querySelector(`[data-feedback="${position}"]`);
+  feedback.textContent = message;
+  feedback.dataset.tone = tone;
+}
+
+function renderMask(position) {
+  const positionState = state.positions[position];
+  const mask = document.querySelector(`[data-mask="${position}"]`);
+  mask.innerHTML = buildMask(positionState.answer, positionState.revealedIndices, positionState.solved);
+}
+
+function updateHud() {
+  roundPointsValue.textContent = String(state.roundScore);
+  correctAnswersValue.textContent = `${state.correctAnswers}/11`;
+  hintsUsedValue.textContent = String(state.hintsUsed);
+}
+
+function getPositionState(position) {
+  return state.positions[position];
+}
+
+function setCardState(position) {
+  const positionState = getPositionState(position);
+  const card = document.querySelector(`.position-card[data-position="${position}"]`);
+  const input = card.querySelector("input");
+  const checkButton = card.querySelector(".check-button");
+  const hintButton = card.querySelector(".hint-button");
+
+  card.classList.toggle("is-correct", positionState.status === "correct");
+  card.classList.toggle("is-wrong", positionState.status === "wrong");
+
+  input.disabled = !state.activeRound || positionState.solved;
+  checkButton.disabled = !state.activeRound || positionState.solved;
+  hintButton.disabled =
+    !state.activeRound ||
+    positionState.solved ||
+    state.roundScore < POINTS_PER_HINT ||
+    positionState.revealedIndices.size >= [...positionState.answer].filter((char) => /^[A-Za-z]$/i.test(char)).length;
+}
+
+function renderAllPositionStates() {
+  Object.keys(state.positions).forEach((position) => {
+    renderMask(position);
+    setCardState(position);
+  });
 }
 
 function populateSeasonOptions() {
@@ -106,7 +207,7 @@ function populateSeasonOptions() {
 
 function renderLeaderboard() {
   if (!state.scoreboard.length) {
-    leaderboard.innerHTML = '<p class="empty-state">No scores yet. First round wins the board.</p>';
+    leaderboard.innerHTML = '<p class="empty-state">No saved scores yet. Start the board with the first completed round.</p>';
     return;
   }
 
@@ -132,12 +233,29 @@ function renderLeaderboard() {
     .join("");
 }
 
-function getAnswerMap(season) {
-  const entries = state.teams[season] || [];
-  return entries.reduce((accumulator, item) => {
-    accumulator[slotToFieldKey[item.slot]] = item.player;
-    return accumulator;
-  }, {});
+function resetRoundState() {
+  state.roundScore = 0;
+  state.correctAnswers = 0;
+  state.hintsUsed = 0;
+  state.positions = {};
+
+  Object.entries(state.answers).forEach(([position, answer]) => {
+    state.positions[position] = {
+      answer,
+      solved: false,
+      status: "",
+      revealedIndices: new Set()
+    };
+  });
+
+  roundSummary.classList.add("hidden");
+  roundSummary.innerHTML = "";
+  updateHud();
+  renderAllPositionStates();
+
+  document.querySelectorAll(".position-card input").forEach((input) => {
+    input.value = "";
+  });
 }
 
 function startRound() {
@@ -149,53 +267,123 @@ function startRound() {
     return;
   }
 
-  roundSummary.classList.add("hidden");
-  roundSummary.innerHTML = "";
+  state.answers = getAnswerMap(state.selectedSeason);
   state.activeRound = true;
   pitch.classList.remove("disabled");
-  submitRoundButton.disabled = false;
+  finishRoundButton.disabled = false;
 
-  document.querySelectorAll(".position-card").forEach((card) => {
-    const input = card.querySelector("input");
-    const hint = card.querySelector("small");
-    card.classList.remove("correct", "wrong");
-    input.disabled = false;
-    input.value = "";
-    hint.textContent = "";
+  resetRoundState();
+}
+
+function checkPosition(position) {
+  if (!state.activeRound) {
+    return;
+  }
+
+  const positionState = getPositionState(position);
+  const input = document.querySelector(`input[data-position="${position}"]`);
+  const guessed = input.value.trim();
+
+  if (!guessed) {
+    setFeedback(position, "Type a name first.", "neutral");
+    return;
+  }
+
+  if (normalizeName(guessed) === normalizeName(positionState.answer)) {
+    if (!positionState.solved) {
+      state.roundScore += POINTS_PER_CORRECT;
+      state.correctAnswers += 1;
+    }
+
+    positionState.solved = true;
+    positionState.status = "correct";
+    [...positionState.answer].forEach((character, index) => {
+      if (/^[A-Za-z]$/i.test(character)) {
+        positionState.revealedIndices.add(index);
+      }
+    });
+
+    setFeedback(position, `Correct. +${POINTS_PER_CORRECT} points.`, "correct");
+    updateHud();
+  } else {
+    positionState.status = "wrong";
+    setFeedback(position, "Wrong. Try again.", "wrong");
+  }
+
+  renderMask(position);
+  setCardState(position);
+  refreshHintButtons();
+}
+
+function revealNextHint(position) {
+  if (!state.activeRound) {
+    return;
+  }
+
+  const positionState = getPositionState(position);
+
+  if (positionState.solved) {
+    return;
+  }
+
+  if (state.roundScore < POINTS_PER_HINT) {
+    setFeedback(position, "You need 5 points for a hint.", "neutral");
+    return;
+  }
+
+  const nextHiddenIndex = [...positionState.answer].findIndex(
+    (character, index) => /^[A-Za-z]$/i.test(character) && !positionState.revealedIndices.has(index)
+  );
+
+  if (nextHiddenIndex === -1) {
+    setFeedback(position, "All available letters are already revealed.", "neutral");
+    return;
+  }
+
+  positionState.revealedIndices.add(nextHiddenIndex);
+  state.roundScore -= POINTS_PER_HINT;
+  state.hintsUsed += 1;
+
+  renderMask(position);
+  updateHud();
+  setFeedback(position, `Hint used. -${POINTS_PER_HINT} points.`, "neutral");
+  refreshHintButtons();
+}
+
+function refreshHintButtons() {
+  Object.keys(state.positions).forEach((position) => {
+    setCardState(position);
   });
 }
 
-async function submitRound(event) {
+function revealMissedAnswers() {
+  Object.entries(state.positions).forEach(([position, positionState]) => {
+    const input = document.querySelector(`input[data-position="${position}"]`);
+
+    if (!positionState.solved) {
+      positionState.status = "wrong";
+      positionState.solved = true;
+      setFeedback(position, `Answer: ${positionState.answer}`, "wrong");
+    }
+
+    input.disabled = true;
+    renderMask(position);
+    setCardState(position);
+  });
+}
+
+async function finishRound(event) {
   event.preventDefault();
 
   if (!state.activeRound) {
     return;
   }
 
-  const answers = getAnswerMap(state.selectedSeason);
-  let roundScore = 0;
-
-  document.querySelectorAll(".position-card").forEach((card) => {
-    const position = card.dataset.position;
-    const input = card.querySelector("input");
-    const hint = card.querySelector("small");
-    const guessed = input.value;
-    const expected = answers[position];
-    const isCorrect = normalizeName(guessed) === normalizeName(expected || "");
-
-    card.classList.toggle("correct", isCorrect);
-    card.classList.toggle("wrong", !isCorrect);
-    hint.textContent = isCorrect ? "Correct" : `Answer: ${expected}`;
-    input.disabled = true;
-
-    if (isCorrect) {
-      roundScore += 1;
-    }
-  });
-
   state.activeRound = false;
-  submitRoundButton.disabled = true;
+  finishRoundButton.disabled = true;
   pitch.classList.add("disabled");
+
+  revealMissedAnswers();
 
   const response = await fetch("/api/scores", {
     method: "POST",
@@ -203,7 +391,7 @@ async function submitRound(event) {
     body: JSON.stringify({
       playerName: state.playerName,
       season: state.selectedSeason,
-      roundScore
+      roundScore: state.roundScore
     })
   });
 
@@ -219,9 +407,36 @@ async function submitRound(event) {
 
   roundSummary.classList.remove("hidden");
   roundSummary.innerHTML = `
-    <strong>${roundScore} / 11</strong>
-    <p>${state.playerName}, your ${state.selectedSeason} round has been saved to the leaderboard.</p>
+    <strong>${state.roundScore} pts</strong>
+    <p>${state.playerName} finished ${state.selectedSeason} with ${state.correctAnswers} correct answers and ${state.hintsUsed} hints used.</p>
   `;
+}
+
+function handlePitchClick(event) {
+  const hintButton = event.target.closest("[data-hint]");
+  if (hintButton) {
+    revealNextHint(hintButton.dataset.hint);
+    return;
+  }
+
+  const checkButton = event.target.closest("[data-check]");
+  if (checkButton) {
+    checkPosition(checkButton.dataset.check);
+  }
+}
+
+function handlePitchKeydown(event) {
+  if (event.key !== "Enter") {
+    return;
+  }
+
+  const input = event.target.closest("input[data-position]");
+  if (!input) {
+    return;
+  }
+
+  event.preventDefault();
+  checkPosition(input.dataset.position);
 }
 
 async function loadApp() {
@@ -236,12 +451,17 @@ async function loadApp() {
   const scoresPayload = await scoresResponse.json();
 
   state.teams = gamePayload.teams || {};
+  state.storageMode = gamePayload.storageMode || "file";
   state.scoreboard = scoresPayload.players || [];
+
+  storageBadge.textContent =
+    state.storageMode === "postgres" ? "Permanent database scores" : "Temporary file scores";
 
   populateSeasonOptions();
   renderLeaderboard();
+  updateHud();
 }
 
 startRoundButton.addEventListener("click", startRound);
-gameForm.addEventListener("submit", submitRound);
+gameForm.addEventListener("submit", finishRound);
 loadApp();

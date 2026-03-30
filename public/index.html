@@ -16,29 +16,29 @@
     <div class="page-shell">
       <header class="hero">
         <div>
-          <p class="eyebrow">Personal Score Challenge</p>
-          <h1>Manchester United XI Guessing Game</h1>
+          <p class="eyebrow">Manchester United Memory Challenge</p>
+          <h1>Guess The 4-4-2 XI</h1>
           <p class="hero-copy">
-            Pick a season, fill the 4-4-2, and see how many starters you can name correctly.
+            10 points for every correct answer. Spend 5 points for a one-letter hint when you need help.
           </p>
         </div>
         <div class="score-note">
-          <span>Shared scoreboard</span>
-          <strong>Up to 6 players</strong>
+          <span id="storage-badge">Temporary file scores</span>
+          <strong>Shared leaderboard</strong>
         </div>
       </header>
 
       <main class="layout">
         <section class="panel control-panel">
           <div class="panel-heading">
-            <h2>Play</h2>
-            <p>Enter your name once, choose the season, then submit all 11 answers.</p>
+            <h2>Match Setup</h2>
+            <p>Enter your name, choose a season, then solve each position one by one.</p>
           </div>
 
           <form id="game-form" class="game-form">
             <label>
               <span>Your name</span>
-              <input id="player-name" name="playerName" type="text" maxlength="24" placeholder="e.g. Emre" required />
+              <input id="player-name" name="playerName" type="text" maxlength="24" placeholder="e.g. Ediz" required />
             </label>
 
             <label>
@@ -47,32 +47,43 @@
             </label>
 
             <div class="button-row">
-              <button type="button" id="start-round">Start round</button>
-              <button type="submit" id="submit-round" disabled>Submit XI</button>
+              <button type="button" id="start-round">Start Round</button>
+              <button type="submit" id="finish-round" disabled>Finish Round</button>
             </div>
           </form>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <span>Round points</span>
+              <strong id="round-points">0</strong>
+            </article>
+            <article class="stat-card">
+              <span>Correct</span>
+              <strong id="correct-answers">0/11</strong>
+            </article>
+            <article class="stat-card">
+              <span>Hints used</span>
+              <strong id="hints-used">0</strong>
+            </article>
+          </div>
 
           <div id="round-summary" class="round-summary hidden"></div>
 
           <div class="rules">
-            <h3>How scoring works</h3>
-            <p>1 point for each correct player in the correct position. Names are checked loosely for spacing and case.</p>
+            <h3>Rules</h3>
+            <p>Use `Check` for each position to see if an answer is right or wrong immediately.</p>
+            <p>The underscore line below each box matches the player name length. A hint reveals one letter for 5 points.</p>
           </div>
         </section>
 
-        <section class="panel pitch-panel">
-          <div class="panel-heading">
-            <h2>4-4-2 Pitch</h2>
-            <p>Classic birds-eye setup with one input for each spot.</p>
-          </div>
-
+        <section class="pitch-stage">
           <div id="pitch" class="pitch disabled"></div>
         </section>
 
         <aside class="panel leaderboard-panel">
           <div class="panel-heading">
             <h2>Leaderboard</h2>
-            <p>Persistent totals across rounds.</p>
+            <p>Up to 6 players. Totals are added across completed rounds.</p>
           </div>
 
           <div id="leaderboard" class="leaderboard"></div>
