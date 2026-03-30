@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manchester United XI Guessing Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Manrope:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Personal Score Challenge</p>
+          <h1>Manchester United XI Guessing Game</h1>
+          <p class="hero-copy">
+            Pick a season, fill the 4-4-2, and see how many starters you can name correctly.
+          </p>
+        </div>
+        <div class="score-note">
+          <span>Shared scoreboard</span>
+          <strong>Up to 6 players</strong>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel control-panel">
+          <div class="panel-heading">
+            <h2>Play</h2>
+            <p>Enter your name once, choose the season, then submit all 11 answers.</p>
+          </div>
+
+          <form id="game-form" class="game-form">
+            <label>
+              <span>Your name</span>
+              <input id="player-name" name="playerName" type="text" maxlength="24" placeholder="e.g. Emre" required />
+            </label>
+
+            <label>
+              <span>Select Team</span>
+              <select id="season-select" name="season" required></select>
+            </label>
+
+            <div class="button-row">
+              <button type="button" id="start-round">Start round</button>
+              <button type="submit" id="submit-round" disabled>Submit XI</button>
+            </div>
+          </form>
+
+          <div id="round-summary" class="round-summary hidden"></div>
+
+          <div class="rules">
+            <h3>How scoring works</h3>
+            <p>1 point for each correct player in the correct position. Names are checked loosely for spacing and case.</p>
+          </div>
+        </section>
+
+        <section class="panel pitch-panel">
+          <div class="panel-heading">
+            <h2>4-4-2 Pitch</h2>
+            <p>Classic birds-eye setup with one input for each spot.</p>
+          </div>
+
+          <div id="pitch" class="pitch disabled"></div>
+        </section>
+
+        <aside class="panel leaderboard-panel">
+          <div class="panel-heading">
+            <h2>Leaderboard</h2>
+            <p>Persistent totals across rounds.</p>
+          </div>
+
+          <div id="leaderboard" class="leaderboard"></div>
+        </aside>
+      </main>
+    </div>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

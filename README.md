@@ -1,0 +1,58 @@
+# Manchester United XI Guessing Game
+
+A small web game for guessing Manchester United starting XIs from 1998-99 to 2009-10.
+
+## Run locally
+
+```bash
+npm start
+```
+
+Then open `http://127.0.0.1:3000`.
+
+## What it does
+
+- Lets a player enter their name and choose a Manchester United season.
+- Shows a 4-4-2 football pitch with 11 position inputs.
+- Scores 1 point for each correct player in the correct position.
+- Saves a persistent leaderboard on disk in `data/scores.json`.
+- Limits the shared scoreboard to 6 unique player names.
+
+## Deploy online with Render
+
+This project now includes [`render.yaml`](/Users/edizyildirimer/Documents/CODEX/render.yaml), so Render can deploy it with a persistent disk for shared scores.
+
+### What you need
+
+- A GitHub account
+- A Render account
+- This project pushed to a GitHub repository
+
+### Step by step
+
+1. Create a new GitHub repository.
+2. Upload the project files from [/Users/edizyildirimer/Documents/CODEX](/Users/edizyildirimer/Documents/CODEX) to that repository.
+3. Log in to [Render](https://render.com).
+4. Click `New +`.
+5. Choose `Blueprint`.
+6. Connect your GitHub account if Render asks.
+7. Select your repository.
+8. Render will detect [`render.yaml`](/Users/edizyildirimer/Documents/CODEX/render.yaml).
+9. Confirm the deployment.
+10. Wait for Render to build and start the app.
+11. Open the generated public URL and share that link with your friends.
+
+### Why Render works well here
+
+- Everyone uses the same live server.
+- Scores are saved on a mounted disk at `/var/data`.
+- No database is needed yet.
+
+## Other deployment options
+
+- [`Dockerfile`](/Users/edizyildirimer/Documents/CODEX/Dockerfile) is included if you want to deploy on a Docker-friendly host later.
+- The app reads `PORT`, `HOST`, `DATA_DIR`, and `SCORES_FILE` from environment variables.
+
+## Current limitation
+
+The shared scoreboard works for everyone using the same deployed server. If each friend opens a separate local copy, scores will not sync between devices. For a public internet version later, we can deploy this server to a host or swap the score store to a real database.
